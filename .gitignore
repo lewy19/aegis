@@ -1,0 +1,11 @@
+.env
+credentials.json
+token.json
+credentials-*.json
+*.db
+*.db-*
+__pycache__/
+.venv/
+*.py[cod]
+data/quarantine/*
+!data/quarantine/.gitkeep
