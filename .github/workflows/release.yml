@@ -1,0 +1,126 @@
+name: Tagged release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Ruff and Python type checks
+        run: |
+          ruff check .
+          mypy cli.py tools/precommit_guard.py tools/release_scan.py tools/check_docs_links.py --ignore-missing-imports --follow-imports=skip
+      - name: Install locked Python dependencies
+        run: python -m pip install --require-hashes -r requirements-dev.lock
+      - name: Tests and local release hygiene
+        run: |
+          make security-test
+          python tools/release_scan.py
+          python tools/check_docs_links.py
+      - name: Semgrep
+        run: python -m pip install semgrep==1.100.0 && semgrep scan --error --config p/python --config p/typescript --config p/docker --config p/secrets .
+      - name: Bandit
+        run: bandit -r . -x .venv,dashboard/node_modules,tests -ll
+      - name: pip-audit
+        run: pip-audit -r requirements.lock
+      - name: Dashboard audit and license report
+        working-directory: dashboard
+        run: |
+          npm ci --ignore-scripts
+          npm audit --audit-level=high
+          npx --yes license-checker@25.0.1 --production --csv --out /tmp/npm-licenses.csv
+          npx --yes --package eslint@8.57.1 --package @typescript-eslint/parser@8.19.1 --package @typescript-eslint/eslint-plugin@8.19.1 eslint --ext .js,.ts,.tsx .
+          npx tsc --noEmit
+      - name: Gitleaks full-history scan
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.24.2 detect --source=/repo --redact --verbose
+      - name: TruffleHog full-history scan
+        run: |
+          if docker run --rm -v "$PWD:/repo" trufflesecurity/trufflehog:3.82.13 git file:///repo --no-verification --no-update --fail >/tmp/trufflehog-scan.log 2>&1; then
+            echo "TruffleHog full-history scan passed"
+          else
+            echo "TruffleHog reported a finding or scan error; inspect privately"
+            exit 1
+          fi
+      - name: Trivy source and analyzer image
+        run: |
+          docker run --rm -v "$PWD:/repo" aquasec/trivy:0.58.1 fs --scanners vuln,misconfig,secret --exit-code 1 /repo
+          docker build -f docker/analyzer/Dockerfile -t aegis-analyzer:release .
+          docker save -o /tmp/analyzer.tar aegis-analyzer:release
+          docker run --rm -v /tmp/analyzer.tar:/image.tar:ro aquasec/trivy:0.58.1 image --input /image.tar --exit-code 1
+          docker build -f docker/app/Dockerfile -t aegis-app:release .
+          docker save -o /tmp/aegis-app.tar aegis-app:release
+          docker run --rm -v /tmp/aegis-app.tar:/image.tar:ro aquasec/trivy:0.58.1 image --input /image.tar --exit-code 1
+      - name: Validate release tag and checklist file
+        run: |
+          test "${GITHUB_REF_NAME}" = "v0.1.0-alpha"
+          test -s docs/release-checklist.md
+
+  publish:
+    needs: verify
+    if: vars.AEGIS_RELEASE_APPROVED == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Build source distributions
+        run: |
+          python -m pip install --require-hashes -r requirements-dev.lock
+          python -m build
+          mkdir -p dist/release-metadata
+          pip-licenses --format=markdown --with-license-file --output-file=dist/release-metadata/PYTHON_LICENSES.md
+          cd dashboard
+          npm ci --ignore-scripts
+          npm sbom --sbom-format cyclonedx > ../dist/release-metadata/NPM_SBOM.json
+          npx --yes license-checker@25.0.1 --production --csv --out ../dist/release-metadata/NPM_LICENSES.csv
+      - name: Generate source SBOM and checksums
+        run: |
+          docker run --rm -v "$PWD:/src" anchore/syft:v1.18.1 packages dir:/src -o cyclonedx-json=/src/dist/release-metadata/SOURCE_SBOM.cdx.json
+          python - <<'PY'
+          from hashlib import sha256
+          from pathlib import Path
+          root = Path("dist")
+          files = sorted(p for p in root.rglob("*") if p.is_file() and p.name != "SHA256SUMS")
+          (root / "SHA256SUMS").write_text("".join(f"{sha256(p.read_bytes()).hexdigest()}  {p.as_posix()}\n" for p in files), encoding="utf-8")
+          PY
+      - name: Sign checksums with Sigstore keyless signing
+        run: |
+          go install github.com/sigstore/cosign/v2/cmd/cosign@v2.4.1
+          "$(go env GOPATH)/bin/cosign" sign-blob --yes --output-signature dist/SHA256SUMS.sig --output-certificate dist/SHA256SUMS.pem dist/SHA256SUMS
+      - name: Publish GitHub Release only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mapfile -d '' assets < <(find dist -type f -print0)
+          gh release create "${GITHUB_REF_NAME}" "${assets[@]}" --title "Aegis ${GITHUB_REF_NAME}" --notes-file CHANGELOG.md

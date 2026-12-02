@@ -1,0 +1,11 @@
+# Hard blocks override the allowlist. Extend with domains you never want Aegis to visit.
+blocked_domains:
+  - paypal.com
+  - bankofamerica.com
+  - chase.com
+  - wellsfargo.com
+  - mpesa.com
+  - safaricom.co.ke
+  - binance.com
+  - coinbase.com
+  - metamask.io

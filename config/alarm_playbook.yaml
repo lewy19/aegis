@@ -1,0 +1,9 @@
+version: 1
+actions:
+  - siren_on
+  - lights_on
+  - telegram_alert
+  - contact_fixed_message
+  - record_clip
+  - upload_evidence
+  - dashboard_state

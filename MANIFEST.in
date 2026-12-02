@@ -1,0 +1,9 @@
+include README.md LICENSE NOTICE SECURITY.md CHANGELOG.md RESPONSIBLE_USE.md THIRD_PARTY_LICENSES.md CONTRIBUTING.md CODE_OF_CONDUCT.md
+include requirements.txt requirements.lock requirements-dev.in requirements-dev.lock
+recursive-include docs *.md *.svg
+recursive-include config *.yaml
+recursive-include rules *.md
+recursive-include recipes *.md
+recursive-include firmware *.md *.yaml *.yml *.ino
+recursive-include sensors *.py
+recursive-include core/home *.py

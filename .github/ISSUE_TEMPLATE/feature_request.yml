@@ -1,0 +1,15 @@
+name: Feature request
+description: Suggest a feature or improvement.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and proposed change
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety considerations
+      options:
+        - label: I considered data exposure, least privilege, and approval requirements.

@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible issue without sharing private data.
+body:
+  - type: markdown
+    attributes:
+      value: Do not include API keys, tokens, email contents, databases, logs, or private screenshots. Use the Security tab for vulnerabilities.
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Include a short, sanitized description.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Use synthetic data only.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Aegis version and platform
+    validations:
+      required: true

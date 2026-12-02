@@ -1,0 +1,15 @@
+# Example zones only. Camera masks must be configured on the camera before use.
+# Keep sensors/cameras within your own property; mask neighbors and public roads.
+zones:
+  front_door:
+    modes: [HOME, AWAY, NIGHT]
+    camera: null
+    privacy_masks: []
+  back_door:
+    modes: [HOME, AWAY, NIGHT]
+    camera: null
+    privacy_masks: []
+  living_room:
+    modes: [AWAY]
+    camera: null
+    privacy_masks: []

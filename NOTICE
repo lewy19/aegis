@@ -1,0 +1,10 @@
+Copyright (c) Aegis contributors.
+
+This project includes or may use third-party software and services. Their
+licenses and terms remain applicable. No third-party model weights, voice
+models, YARA rule collections, malware samples, or scanner databases are
+distributed with this repository. See docs/privacy.md and README.md for
+external tools and separately downloaded assets.
+
+The dependency license inventory has not yet been generated or reviewed for
+release. Do not treat this NOTICE as a substitute for that release check.

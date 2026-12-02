@@ -1,0 +1,24 @@
+repos:
+  - repo: local
+    hooks:
+      - id: local-data-guard
+        name: block local data and credential files
+        entry: python tools/precommit_guard.py
+        language: system
+        pass_filenames: false
+      - id: gitleaks
+        name: gitleaks
+        entry: gitleaks protect --staged --redact
+        language: system
+        pass_filenames: false
+      - id: semgrep-quick
+        name: semgrep quick security rules
+        entry: semgrep scan --error --config p/python --config p/secrets
+        language: system
+        pass_filenames: false
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.6
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aegis-personal-assistant"
+version = "0.1.0a0"
+description = "Self-hosted personal assistant with approval-gated tools and defensive scanners"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "Aegis contributors" }]
+dynamic = ["dependencies"]
+
+[project.scripts]
+aegis = "aegis.cli:main"
+
+[tool.setuptools]
+include-package-data = false
+packages = ["aegis", "aegis.api", "aegis.browser", "aegis.clients", "aegis.config", "aegis.core", "aegis.core.memory", "aegis.core.models", "aegis.monitor", "aegis.monitors", "aegis.phone_client", "aegis.recipes", "aegis.rules", "aegis.safety", "aegis.tools"]
+package-dir = { aegis = ".", "aegis.api" = "api", "aegis.browser" = "browser", "aegis.clients" = "clients", "aegis.config" = "config", "aegis.core" = "core", "aegis.core.memory" = "core/memory", "aegis.core.models" = "core/models", "aegis.monitor" = "monitor", "aegis.monitors" = "monitors", "aegis.phone_client" = "phone_client", "aegis.recipes" = "recipes", "aegis.rules" = "rules", "aegis.safety" = "safety", "aegis.tools" = "tools" }
+
+[tool.setuptools.package-data]
+aegis = ["config/*.yaml", "rules/*.md", "recipes/*.md"]
+
+[tool.setuptools.dynamic]
+dependencies = { file = ["requirements.txt"] }

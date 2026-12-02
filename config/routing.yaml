@@ -1,0 +1,4 @@
+classes:
+  trivial: fast
+  standard: standard
+  hard: strong

@@ -1,0 +1,20 @@
+# Case-insensitive substrings. Matching windows always require the explicit preview confirmation.
+titles:
+  - password
+  - banking
+  - mpesa
+  - m-pesa
+  - authenticator
+  - private browsing
+  - incognito
+  - ssh
+  - terminal
+  - command prompt
+  - powershell
+processes:
+  - 1password
+  - bitwarden
+  - keepass
+  - lastpass
+  - authy
+  - google authenticator

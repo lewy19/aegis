@@ -1,4 +1,5 @@
 """Small, Claude-free Telegram scan flow helpers."""
+
 from aegis.tools.filescan import scan_file, verdict_text
 
 
@@ -18,4 +19,6 @@ def scan_telegram_file(path, original_filename, scanner=scan_file):
 
 
 def render_result(result):
-    return f"{verdict_text(result.get('verdict', 'unknown'))}\nDetails: " + str({key: value for key, value in result.items() if key not in {"summary"}})
+    return f"{verdict_text(result.get('verdict', 'unknown'))}\nDetails: " + str(
+        {key: value for key, value in result.items() if key not in {"summary"}}
+    )

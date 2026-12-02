@@ -1,0 +1,11 @@
+# Inputs carrying these tags are never sent to Anthropic.
+local_only_tags:
+  - email
+  - phone_data
+  - vision_data
+  - analysis_data
+  - scan_data
+  - calendar_data
+  - transcribed_speech
+  - finding_data
+untagged_sensitive_sources_are_local_only: true

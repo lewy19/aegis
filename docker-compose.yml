@@ -1,0 +1,42 @@
+services:
+  aegis:
+    build:
+      context: .
+      dockerfile: docker/app/Dockerfile
+    image: aegis-personal-assistant:local
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DASHBOARD_ENABLED: "false"
+      DASHBOARD_BIND: "127.0.0.1"
+      PHONE_API_ENABLED: "false"
+      BROWSER_ENABLED: "false"
+      DESKTOP_VOICE_ENABLED: "false"
+      WAKE_WORD_ENABLED: "false"
+      NOTIFICATIONS_ENABLED: "false"
+      GMAIL_SEND_ENABLED: "false"
+      GOOGLE_OAUTH_STAGE: "A"
+      AEGIS_DB: "/app-parent/data/aegis.db"
+      MEMORY_DB: "/app-parent/data/memory.db"
+      FINDINGS_DB: "/app-parent/data/findings.db"
+      AEGIS_QUARANTINE: "/app-parent/data/quarantine"
+      YARA_RULES_DIR: "/app-parent/data/yara_rules"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 2g
+    cpus: 2
+    volumes:
+      - aegis_data:/app-parent/data
+      - ${AEGIS_REPOS_PATH:-./repos}:/repos:ro
+    # No host network, Docker socket, home directory, source tree, or browser
+    # profile mount. Telegram polling and configured provider calls need egress.
+
+volumes:
+  aegis_data:

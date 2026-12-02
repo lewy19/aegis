@@ -1,0 +1,9 @@
+# Cloud sharing defaults. Local-only and sensitive memories are never sent to Claude.
+cloud_types:
+  preference: true
+  project: true
+  profile_fact: false
+  episodic: false
+  routine: false
+  sensitive: false
+minimum_trust_for_cloud: direct

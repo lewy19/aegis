@@ -1,0 +1,14 @@
+# Set model names in aegis/.env. No credential values belong in this file.
+tiers:
+  fast:
+    provider: anthropic
+    model: ${ANTHROPIC_FAST_MODEL}
+  standard:
+    provider: anthropic
+    model: ${ANTHROPIC_MODEL}
+  strong:
+    provider: anthropic
+    model: ${ANTHROPIC_STRONG_MODEL}
+  local:
+    provider: ollama
+    model: ${OLLAMA_MODEL}

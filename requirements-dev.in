@@ -1,0 +1,8 @@
+-c requirements.lock
+-r requirements.txt
+ruff==0.9.6
+mypy==1.13.0
+bandit==1.8.3
+pip-audit==2.10.1
+pip-licenses==5.0.0
+build==1.2.2
