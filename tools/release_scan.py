@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import subprocess
 import math
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -35,6 +36,7 @@ FORBIDDEN_SUFFIXES = {
     ".safetensors",
     ".gguf",
 }
+FORBIDDEN_TREE_DIRS = {".venv", "node_modules", ".next", ".mypy_cache", ".ruff_cache"}
 PLACEHOLDER_EMAIL_DOMAINS = (
     "example.com",
     "example.net",
@@ -44,10 +46,10 @@ PLACEHOLDER_EMAIL_DOMAINS = (
 )
 
 
-def _files() -> list[Path]:
+def _files(root: Path = ROOT) -> list[Path]:
     result = subprocess.run(
         ["git", "ls-files", "-co", "--exclude-standard", "-z"],
-        cwd=ROOT,
+        cwd=root,
         capture_output=True,
         check=True,
     )
@@ -55,30 +57,79 @@ def _files() -> list[Path]:
     for raw in result.stdout.split(b"\0"):
         if not raw:
             continue
-        path = ROOT / raw.decode("utf-8", "replace")
+        path = root / raw.decode("utf-8", "replace")
         if path.is_file() and not any(
-            x in {".git", ".venv", "node_modules", "__pycache__"} for x in path.parts
+            x.lower()
+            in {
+                ".git",
+                ".venv",
+                "node_modules",
+                ".next",
+                ".mypy_cache",
+                ".ruff_cache",
+                "__pycache__",
+            }
+            for x in path.relative_to(root).parts
         ):
             paths.append(path)
     return paths
 
 
-def scan() -> dict[str, int]:
+def _forbidden_paths(root: Path) -> set[Path]:
+    found = set()
+    for current, directories, files in os.walk(root, topdown=True):
+        directories[:] = [name for name in directories if name != ".git"]
+        denied = [name for name in directories if name.lower() in FORBIDDEN_TREE_DIRS]
+        found.update(Path(current, name) for name in denied)
+        directories[:] = [
+            name for name in directories if name.lower() not in FORBIDDEN_TREE_DIRS
+        ]
+        for name in files:
+            lower = name.lower()
+            if (
+                lower.endswith((".db", ".zip", ".7z"))
+                or re.search(r"\.sqlite[^/]*$", lower)
+                or re.search(r"\.tar[^/]*$", lower)
+            ):
+                found.add(Path(current, name))
+    return found
+
+
+def scan(root: Path = ROOT) -> dict[str, int]:
     counts = {
         "forbidden_files": 0,
         "secret_patterns": 0,
         "personal_emails": 0,
         "local_paths": 0,
     }
-    for path in _files():
-        rel = path.relative_to(ROOT)
-        if path.suffix.lower() in FORBIDDEN_SUFFIXES or any(
-            p.lower()
-            in {"data", "quarantine", "logs", "screenshots", "audio", "browser_profile"}
-            for p in rel.parts
+    counts["forbidden_files"] = len(_forbidden_paths(root))
+    for path in _files(root):
+        rel = path.relative_to(root)
+        if (
+            any(
+                p.lower()
+                in {
+                    "data",
+                    "quarantine",
+                    "logs",
+                    "screenshots",
+                    "audio",
+                    "browser_profile",
+                }
+                for p in rel.parts
+            )
+            and path.name != ".gitkeep"
         ):
-            if path.name != ".gitkeep":
-                counts["forbidden_files"] += 1
+            counts["forbidden_files"] += 1
+        elif (
+            path.suffix.lower() in FORBIDDEN_SUFFIXES
+            and path.name != ".gitkeep"
+            and not (
+                path.name.lower().endswith((".db", ".zip", ".7z"))
+                or re.search(r"\.(?:sqlite|tar)[^/]*$", path.name.lower())
+            )
+        ):
+            counts["forbidden_files"] += 1
         try:
             text = path.read_text(encoding="utf-8")
         except (UnicodeError, OSError):

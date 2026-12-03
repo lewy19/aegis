@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from aegis.core.sanitize import redact_secrets
 from aegis.monitor.findings import FindingsStore
 from aegis.safety.action_log import ActionLog
+from aegis.safety.approval import _expiry_seconds
 
 try:
     from argon2 import PasswordHasher
@@ -679,9 +680,7 @@ def create_app(
             for approval_id, (name, arguments, _) in list(
                 approval_gate.pending.items()
             ):
-                expires = approval_gate.pending_created[approval_id] + max(
-                    60, int(os.getenv("APPROVAL_EXPIRY_SECONDS", "900"))
-                )
+                expires = approval_gate.pending_created[approval_id] + _expiry_seconds()
                 details = approval_gate.pending_display.get(approval_id, arguments)
                 pending.append(
                     {
@@ -777,14 +776,19 @@ def create_app(
     @app.post("/api/actions/verify")
     async def verify_actions(request: Request):
         session = require_session(request, csrf=True)
-        result = log.verify_chain_detail()
+        verified = log.verify_log()
+        result = {
+            **verified,
+            "intact": verified["ok"],
+            "broken_at": verified["first_bad_id"],
+        }
         audit(
             session,
             "verify_chain",
             {},
             "chain intact"
-            if result["intact"]
-            else f"chain broken at row {result['broken_at']}",
+            if result["ok"]
+            else f"chain broken at row {result['first_bad_id']}",
         )
         return result
 

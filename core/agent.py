@@ -1,6 +1,7 @@
 """Tool-use loop. Tool output is passed back as explicitly untrusted data."""
 
 import json
+import os
 import re
 from aegis.core.sanitize import redact_secrets
 from typing import Any
@@ -13,6 +14,10 @@ class Agent:
         "check_email_security",
         "audit_dependencies",
         "update_signatures",
+        "gitleaks_scan",
+        "semgrep_scan",
+        "scan_secrets",
+        "scan_code",
     }
     VISION_TOOLS = {
         "analyze_screenshot",
@@ -40,6 +45,8 @@ class Agent:
         | {
             "gitleaks_scan",
             "semgrep_scan",
+            "scan_secrets",
+            "scan_code",
             "read_email",
             "list_unread",
             "search_email",
@@ -64,6 +71,10 @@ class Agent:
             token_limiter,
         )
         self.approval_gate = approval_gate
+        try:
+            self.max_steps = max(1, min(100, int(os.getenv("MAX_AGENT_STEPS", "10"))))
+        except ValueError:
+            self.max_steps = 10
         self.stopped = False
         self.stop_hooks = []
         self.resume_hooks = []
@@ -152,7 +163,7 @@ class Agent:
         escalation_requested = False
         if not allow_tools:
             schemas = []
-        for _ in range(8):
+        for _ in range(self.max_steps):
             if self.stopped:
                 return "Request stopped."
             if not self._can_start():
@@ -334,7 +345,9 @@ class Agent:
                             self.action_log.record(name, safe_args, safe_result)
                         else:
                             self.action_log.record(name, args, result)
-                if name in self.SCAN_TOOLS:
+                if name in self.SCAN_TOOLS and not str(result).startswith(
+                    ("Tool failed:", "Action failed:")
+                ):
                     scan_call = True
                 if (
                     not escalation_requested
@@ -355,7 +368,9 @@ class Agent:
                     re.I,
                 ):
                     injection_flagged = True
-                if name in self.SCAN_TOOLS:
+                if name in self.SCAN_TOOLS and not str(result).startswith(
+                    ("Tool failed:", "Action failed:")
+                ):
                     import html
 
                     content = (
@@ -445,4 +460,4 @@ class Agent:
                         flags=re.I,
                     )
                 )
-        return "Stopped after the maximum number of tool rounds."
+        return f"Stopped after {self.max_steps} agent steps. Start a new request to continue."

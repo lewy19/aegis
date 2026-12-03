@@ -2,6 +2,21 @@
 
 Review date: 2026-12-02. Scope: local repository and test fixtures only. Automated reports should be refreshed in CI; this is not a certification or a live penetration test.
 
+## Follow-up security fixes
+
+| Issue | Fix | Status |
+|---|---|---|
+| Monitoring test depended on wall-clock quiet hours. | Pin `quiet_now` in routing tests and cover the quiet-hours queued result. | Fixed; full test suite passed. |
+| Action-log verification was not wired into runtime monitoring. | Verify on startup and at `LOG_VERIFY_INTERVAL_MINUTES` (default 30); emit a CRITICAL finding with only the first bad row ID and reason; first alert bypasses quiet hours and cooldown. Dashboard verification uses the same detail result behind its existing authenticated, CSRF-protected action. | Fixed; full test suite passed. |
+| Local hash chain could be recomputed or truncated. | Added a separate append-only anchor database, periodic Telegram hash-prefix delivery, retry of undelivered anchors, and verification against every anchor. This detects rewritten or truncated anchored history. It cannot stop a local administrator who rewrites both databases and deletes the Telegram messages; the Telegram copy is the off-box reference. | Fixed; full test suite passed. |
+| Approval expiry was 900 seconds and invalid settings could raise. | Default is now 300 seconds, with a 60-second minimum and a safe fallback for invalid values. `_digest` is documented as mutation detection, not authentication. | Fixed; expiry tests passed. |
+| Release checks did not reject archives, database files, or local dependency/cache directories. | Expanded staged-file and release-tree guards, ignored common archive formats, and added `make release-archive` using `git archive HEAD` only. | Fixed; release guard tests passed. |
+
+Follow-up validation on 2026-12-03: `python -m pytest -q aegis/tests` passed
+(159 passed, 4 skipped); `python -m ruff check .` passed; and
+`python -m ruff format --check .` passed. Skips are platform/opt-in tests as
+documented in their test modules.
+
 | Severity | Finding | Fix / status |
 |---|---|---|
 | High | Untrusted tool output could be followed by a model-selected action in a later tool round. | Agent now removes tool schemas after external data is read and blocks mixed external/action batches. Regression test added. Fixed. |

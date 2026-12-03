@@ -1,10 +1,12 @@
 import tempfile
 import unittest
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from aegis.safety.approval import ApprovalGate
+from aegis.safety.approval import ApprovalGate, _expiry_seconds
 from aegis.safety.action_log import ActionLog
 from aegis.safety.token_limit import TokenLimiter
 
@@ -65,6 +67,14 @@ class SafetyTests(unittest.TestCase):
             results = list(pool.map(lambda _: gate.decide(approval_id, True), range(2)))
         self.assertEqual(invoked, [{"draft_id": "draft-1"}])
         self.assertEqual(sum("sent" in result for result in results), 1)
+
+    def test_approval_expiry_defaults_safely_and_keeps_minimum(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(_expiry_seconds(), 300)
+        with patch.dict(os.environ, {"APPROVAL_EXPIRY_SECONDS": "invalid"}):
+            self.assertEqual(_expiry_seconds(), 300)
+        with patch.dict(os.environ, {"APPROVAL_EXPIRY_SECONDS": "10"}):
+            self.assertEqual(_expiry_seconds(), 60)
 
 
 if __name__ == "__main__":

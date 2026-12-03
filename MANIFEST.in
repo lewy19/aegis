@@ -7,3 +7,4 @@ recursive-include recipes *.md
 recursive-include firmware *.md *.yaml *.yml *.ino
 recursive-include sensors *.py
 recursive-include core/home *.py
+recursive-include core/prompts *.md

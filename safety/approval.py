@@ -4,8 +4,19 @@ import uuid
 import time
 import hashlib
 import json
+import os
 import threading
 from aegis.core.agent import Agent
+
+DEFAULT_EXPIRY_SECONDS = 300
+
+
+def _expiry_seconds():
+    try:
+        value = int(os.getenv("APPROVAL_EXPIRY_SECONDS", str(DEFAULT_EXPIRY_SECONDS)))
+    except (TypeError, ValueError):
+        value = DEFAULT_EXPIRY_SECONDS
+    return max(60, value)
 
 
 class ApprovalGate:
@@ -54,18 +65,12 @@ class ApprovalGate:
                 name, {}, "approval invalidated: action details changed"
             )
             return "Approval invalidated because the action details changed. No action was taken."
-        if created is None or time.time() - created > max(
-            60, int(__import__("os").getenv("APPROVAL_EXPIRY_SECONDS", "900"))
-        ):
+        expiry = _expiry_seconds()
+        if created is None or time.time() - created > expiry:
             self.recently_expired[approval_id] = {
                 "name": name,
                 "display": display or arguments,
-                "expires_at": created
-                + max(
-                    60, int(__import__("os").getenv("APPROVAL_EXPIRY_SECONDS", "900"))
-                )
-                if created
-                else 0,
+                "expires_at": created + expiry if created else 0,
                 "expired_at": time.time(),
             }
             self.action_log.record(name, arguments, "approval expired")
@@ -82,9 +87,7 @@ class ApprovalGate:
 
     def expire_pending(self):
         """Drop expired approvals so they cannot be acted on by any client."""
-        maximum = max(
-            60, int(__import__("os").getenv("APPROVAL_EXPIRY_SECONDS", "900"))
-        )
+        maximum = _expiry_seconds()
         now = time.time()
         expired = []
         with self._lock:
@@ -110,6 +113,7 @@ class ApprovalGate:
 
     @staticmethod
     def _digest(name, arguments, display):
+        # This guards against in-memory mutation of pending actions; it is not an authentication mechanism.
         payload = json.dumps(
             [name, arguments, display],
             sort_keys=True,

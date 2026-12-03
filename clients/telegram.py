@@ -71,6 +71,13 @@ def build_app(
                 phone_api_resume()
             await update.message.reply_text("Aegis ready.")
 
+    async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if allowed(update):
+            await update.message.reply_text(
+                "Aegis commands: /start or /resume, /status, /usage, /stop. "
+                "Available optional commands depend on enabled features."
+            )
+
     async def stop(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if allowed(update):
             if home_controller:
@@ -161,10 +168,15 @@ def build_app(
         )
 
     async def home_status(update: Update, context: ContextTypes.DEFAULT_TYPE):
-        if allowed(update) and home_controller:
-            await update.message.reply_text(
-                f"Mode: {home_controller.mode.value}; alarm: {home_controller.state.value}; siren: {'on' if home_controller.siren_on else 'off'}."
+        if not allowed(update):
+            return
+        state = "stopped" if agent.stopped else "running"
+        lines = [f"Aegis: {state}."]
+        if home_controller:
+            lines.append(
+                f"Home: {home_controller.mode.value}; alarm: {home_controller.state.value}; siren: {'on' if home_controller.siren_on else 'off'}."
             )
+        await update.message.reply_text("\n".join(lines))
 
     async def home_incidents(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if allowed(update) and home_controller:
@@ -1383,13 +1395,16 @@ def build_app(
         await update.message.reply_text(approval_id)
 
     app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("resume", start))
+    app.add_handler(CommandHandler("help", help_command))
+    app.add_handler(CommandHandler("status", home_status))
+    app.add_handler(CommandHandler("usage", budget_command))
     app.add_handler(CommandHandler("stop", stop))
     if home_controller:
         for command in ("arm", "home", "away", "night"):
             app.add_handler(CommandHandler(command, home_arm))
         app.add_handler(CommandHandler("disarm", home_disarm))
         app.add_handler(CommandHandler("panic", home_panic))
-        app.add_handler(CommandHandler("status", home_status))
         app.add_handler(CommandHandler("incidents", home_incidents))
         app.add_handler(CommandHandler("lostmode", lostmode))
         app.add_handler(CallbackQueryHandler(home_arm_callback, pattern="^homearm:"))

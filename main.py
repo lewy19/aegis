@@ -6,7 +6,7 @@ from aegis.core.agent import Agent
 from aegis.core.models.router import ModelRouter
 from aegis.safety.action_log import ActionLog
 from aegis.safety.token_limit import TokenLimiter
-from aegis.tools.scanners import gitleaks, semgrep
+from aegis.tools.scanners import scan_secrets, scan_code
 from aegis.clients.telegram import build_app
 from aegis.safety.approval import ApprovalGate
 from aegis.tools import gmail, calendar, filescan, urlscan, emailsec, depaudit, sandbox
@@ -26,29 +26,29 @@ def build_runtime():
     approval_gate = ApprovalGate(action_log)
     model = ModelRouter(action_log, token_limiter)
     tools = {
-        "gitleaks_scan": (
+        "scan_secrets": (
             {
-                "name": "gitleaks_scan",
+                "name": "scan_secrets",
                 "description": "Scan a repository for exposed secrets.",
                 "input_schema": {
                     "type": "object",
-                    "properties": {"repo_path": {"type": "string"}},
-                    "required": ["repo_path"],
+                    "properties": {"path": {"type": "string"}},
+                    "required": ["path"],
                 },
             },
-            gitleaks,
+            scan_secrets,
         ),
-        "semgrep_scan": (
+        "scan_code": (
             {
-                "name": "semgrep_scan",
+                "name": "scan_code",
                 "description": "Scan a repository for insecure code patterns.",
                 "input_schema": {
                     "type": "object",
-                    "properties": {"repo_path": {"type": "string"}},
-                    "required": ["repo_path"],
+                    "properties": {"path": {"type": "string"}},
+                    "required": ["path"],
                 },
             },
-            semgrep,
+            scan_code,
         ),
     }
     tools.update(

@@ -21,6 +21,7 @@ services:
       MEMORY_DB: "/app-parent/data/memory.db"
       FINDINGS_DB: "/app-parent/data/findings.db"
       AEGIS_QUARANTINE: "/app-parent/data/quarantine"
+      ALLOWED_SCAN_PATHS: "/repos"
       YARA_RULES_DIR: "/app-parent/data/yara_rules"
     read_only: true
     tmpfs:

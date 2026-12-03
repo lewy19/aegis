@@ -72,7 +72,7 @@ class HomeSecurityTests(unittest.TestCase):
             self.assertTrue(log.verify_chain())
 
     def test_heartbeat_loss_and_disconnect_flood_raise_findings(self):
-        now = datetime.now(timezone.utc)
+        now = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
         monitor = HealthMonitor(30)
         monitor.heartbeat("controller", now - timedelta(minutes=2))
         for _ in range(3):
@@ -101,7 +101,7 @@ class HomeSecurityTests(unittest.TestCase):
                     "type": "panic",
                     "zone": "x",
                     "state": "triggered",
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "timestamp": datetime(2026, 1, 1, tzinfo=timezone.utc).isoformat(),
                 }
             )
 

@@ -22,6 +22,7 @@ package-dir = { aegis = ".", "aegis.api" = "api", "aegis.browser" = "browser", "
 
 [tool.setuptools.package-data]
 aegis = ["config/*.yaml", "rules/*.md", "recipes/*.md"]
+"aegis.core" = ["prompts/*.md"]
 
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements.txt"] }

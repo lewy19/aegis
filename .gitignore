@@ -12,6 +12,10 @@ dashboard/.next/
 dashboard/out/
 *.db
 *.db-*
+*.zip
+*.7z
+*.tar
+*.tar.gz
 data/
 repos/
 !data/.gitkeep

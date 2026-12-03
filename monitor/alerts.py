@@ -114,7 +114,9 @@ class AlertManager:
             f"Suggested next step: {finding.get('next_step', 'Review the evidence and decide whether action is needed.')}"
         )[:3800]
 
-    async def route(self, finding, sender):
+    async def route(
+        self, finding, sender, *, bypass_quiet=False, bypass_cooldown=False
+    ):
         """Queue findings by severity and send critical/high alerts when policy permits."""
         self._refresh_config()
         finding_id = finding.id if hasattr(finding, "id") else finding["id"]
@@ -123,12 +125,13 @@ class AlertManager:
             if hasattr(finding, "as_dict")
             else self.store.get(finding_id)
         )
-        if not self.store.can_alert(finding_id, self.cooldown):
+        cooldown = 0 if bypass_cooldown else self.cooldown
+        if not self.store.can_alert(finding_id, cooldown):
             return "cooldown"
         severity = data["severity"]
         if severity in {"critical", "high"}:
             if self._rate_available() and (
-                severity == "critical" or not self._quiet_now()
+                severity == "critical" or bypass_quiet or not self._quiet_now()
             ):
                 await sender(self.render(data), self.buttons(finding_id))
                 self._count_send()

@@ -23,6 +23,13 @@ from aegis.safety.action_log import ActionLog
 from aegis.safety.token_limit import TokenLimiter
 
 
+def _interval_minutes(name, default):
+    try:
+        return max(1, int(os.getenv(name, str(default))))
+    except (TypeError, ValueError):
+        return default
+
+
 async def run_daemon():
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
@@ -64,7 +71,17 @@ async def run_daemon():
         _, is_new = store.save(finding)
         if is_new or not only_new:
             try:
-                await alerts.route(finding, sender)
+                saved = store.get(finding.id) or {}
+                first_chain_alert = (
+                    finding.rule == "action_log_chain_broken"
+                    and not saved.get("last_alert")
+                )
+                await alerts.route(
+                    finding,
+                    sender,
+                    bypass_quiet=first_chain_alert,
+                    bypass_cooldown=first_chain_alert,
+                )
             except Exception as exc:
                 store.queue(finding.id, "daily")
                 print(
@@ -191,10 +208,74 @@ async def run_daemon():
     async def account_job():
         await run_plugin("account_signals", account_signals.scan_account_signals)
 
+    async def send_pending_anchors():
+        for anchor in await asyncio.to_thread(action_log.pending_anchors):
+            message = (
+                f"Aegis log anchor #{anchor['anchor_id']}: row {anchor['last_row_id']}, "
+                f"hash {anchor['last_row_hash'][:16]}... full hash in file"
+            )
+            try:
+                await sender(message, None)
+            except Exception as exc:
+                print(
+                    f"Log anchor delivery unavailable ({type(exc).__name__}); it will retry.",
+                    flush=True,
+                )
+                continue
+            await asyncio.to_thread(
+                action_log.mark_anchor_delivered, anchor["anchor_id"]
+            )
+
     async def self_job():
-        await run_plugin(
-            "self_monitor", lambda: self_monitor.check_self(store, action_log.db_path)
-        )
+        if store.state() != "running":
+            store.heartbeat("self_monitor", store.state(), "Monitoring is not running.")
+            return
+        try:
+            findings = await asyncio.to_thread(
+                self_monitor.check_self, store, action_log.db_path
+            )
+            chain_broken = any(
+                item.rule == "action_log_chain_broken" for item in findings
+            )
+            for finding in findings:
+                await ingest(finding)
+            if not chain_broken:
+                try:
+                    await asyncio.to_thread(action_log.anchor_if_due)
+                except Exception as exc:
+                    await ingest(
+                        Finding(
+                            "self_monitor",
+                            "action_log_anchor_failed",
+                            "critical",
+                            "Action log anchor could not be written",
+                            "Aegis could not create or verify the external action log anchor.",
+                            {"error_type": type(exc).__name__},
+                            identity=["action-log-anchor-failed", type(exc).__name__],
+                        )
+                    )
+            await send_pending_anchors()
+            store.heartbeat(
+                "self_monitor",
+                "ok",
+                f"Completed at {datetime.now(timezone.utc).isoformat()}",
+            )
+            store.count_event("check:self_monitor")
+            store.heartbeat("daemon", "ok", "self_monitor")
+        except Exception as exc:
+            failure = Finding(
+                "self_monitor",
+                "monitor_error:self_monitor",
+                "critical",
+                "Action log self-monitor failed",
+                "The action log could not be verified or anchored; coverage is reduced until this is fixed.",
+                {"error_type": type(exc).__name__},
+                identity=["action-log-self-monitor-failed", type(exc).__name__],
+            )
+            await ingest(failure)
+            store.heartbeat("self_monitor", "error", type(exc).__name__)
+            store.heartbeat("daemon", "error", "self_monitor")
+            print(f"Self-monitor failed: {type(exc).__name__}", flush=True)
 
     async def phone_notification_digest():
         if (
@@ -279,7 +360,7 @@ async def run_daemon():
     scheduler.add_job(
         self_job,
         "interval",
-        minutes=15,
+        minutes=_interval_minutes("LOG_VERIFY_INTERVAL_MINUTES", 30),
         id="self_monitor",
         max_instances=1,
         coalesce=True,
@@ -313,6 +394,7 @@ async def run_daemon():
         minutes=1,
         id="heartbeat",
     )
+    await self_job()
     scheduler.start()
     print(
         "Aegis monitor daemon started. Use /pause_monitoring for a reversible pause or /stop to shut it down.",
